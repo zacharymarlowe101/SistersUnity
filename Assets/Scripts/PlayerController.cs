@@ -50,12 +50,23 @@ public class PlayerController : MonoBehaviour
     private void Update()
     {
         var kb = Keyboard.current;
-        if (kb == null) return;
+        var pad = Gamepad.current;
 
-        // Horizontal input: A/D or arrows
+        // Horizontal input: A/D, arrows, or left stick / d-pad
         moveInput = 0f;
-        //if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) moveInput -= 1f;
-        //if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) moveInput += 1f;
+        if (kb != null)
+        {
+            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) moveInput -= 1f;
+            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) moveInput += 1f;
+        }
+        if (pad != null)
+        {
+            float stick = pad.leftStick.ReadValue().x;
+            if (Mathf.Abs(stick) > 0.2f) moveInput += stick;   // deadzone
+            if (pad.dpad.left.isPressed) moveInput -= 1f;
+            if (pad.dpad.right.isPressed) moveInput += 1f;
+        }
+        moveInput = Mathf.Clamp(moveInput, -1f, 1f);
 
         if (horizontalSuppressTimer > 0f)
         {
@@ -67,40 +78,19 @@ public class PlayerController : MonoBehaviour
         isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
         coyoteTimer = isGrounded ? coyoteTime : coyoteTimer - Time.deltaTime;
 
-        /* Jump buffer
-        bool jumpPressed = kb.spaceKey.wasPressedThisFrame
-                        || kb.wKey.wasPressedThisFrame
-                        || kb.upArrowKey.wasPressedThisFrame;
-        if (jumpPressed)
-            jumpBufferTimer = jumpBufferTime;
-        else
-            jumpBufferTimer -= Time.deltaTime;
-
-        // Jump
-        if (jumpBufferTimer > 0f && coyoteTimer > 0f)
+        // Jump buffer
+        bool jumpPressed = false;
+        if (kb != null)
         {
-            Jump();
-            jumpBufferTimer = 0f;
-            coyoteTimer = 0f;
-        }*/
-    }
-
-    public void OnMove(InputValue inputValue)
-    {
-        moveInput = inputValue.Get<Vector2>().x;
-    }
-
-    public void OnJump()
-    {
-        var kb = Keyboard.current;
-        // Ground check
-        isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
-        coyoteTimer = isGrounded ? coyoteTime : coyoteTimer - Time.deltaTime;
-
-        bool jumpPressed = kb.spaceKey.wasPressedThisFrame
+            jumpPressed |= kb.spaceKey.wasPressedThisFrame
                         || kb.wKey.wasPressedThisFrame
                         || kb.upArrowKey.wasPressedThisFrame;
-                        
+        }
+        if (pad != null)
+        {
+            jumpPressed |= pad.buttonSouth.wasPressedThisFrame; // A / Cross
+        }
+
         if (jumpPressed)
             jumpBufferTimer = jumpBufferTime;
         else
@@ -113,6 +103,13 @@ public class PlayerController : MonoBehaviour
             jumpBufferTimer = 0f;
             coyoteTimer = 0f;
         }
+    }
+
+    // Kept as a public entry point for SendMessage / PlayerInput events.
+    // It only feeds the buffer; Update() does the actual jump.
+    public void OnJump()
+    {
+        jumpBufferTimer = jumpBufferTime;
     }
 
     private void FixedUpdate()
