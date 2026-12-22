@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 public class MushroomThrower : MonoBehaviour
 {
@@ -12,6 +14,12 @@ public class MushroomThrower : MonoBehaviour
     [Header("Layer")]
     public string playerLayerName = "Player";
     public string mushroomLayerName = "Mushroom";
+
+    [Header("Input")]
+    [Tooltip("Gamepad button that throws. ButtonWest = X / Square.")]
+    public GamepadButton throwButton = GamepadButton.West;
+    public bool throwWithKeyboard = true;
+    public Key keyboardThrowKey = Key.E;
 
     float lastFacing = 1f;
     float lastX;
@@ -43,8 +51,22 @@ public class MushroomThrower : MonoBehaviour
         if (Mathf.Abs(dx) > moveThreshold)
             lastFacing = Mathf.Sign(dx);
         lastX = transform.position.x;
+
+        // Gamepad throw
+        var pad = Gamepad.current;
+        if (pad != null && pad[throwButton].wasPressedThisFrame)
+            Throw();
+
+        // Keyboard throw
+        if (throwWithKeyboard)
+        {
+            var kb = Keyboard.current;
+            if (kb != null && kb[keyboardThrowKey].wasPressedThisFrame)
+                Throw();
+        }
     }
 
+    // Kept for Input Actions / SendMessage / UI buttons.
     public void OnThrow()
     {
         Throw();
